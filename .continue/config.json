@@ -1,0 +1,10 @@
+{
+  "models": [
+    {
+      "title": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "apiKey": "sk-ce20f05f6c3348e4b32e219d0d608b57PASTE_YOUR_DEEPSEEK_API_KEY"
+    }
+  ]
+}

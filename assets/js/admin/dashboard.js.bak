@@ -1,0 +1,905 @@
+// assets/js/admin/dashboard.js
+// Enhanced Admin Dashboard: earnings, jobs, workers, reviews, chat, SOS
+
+import { requireAdmin } from "../core/guard.js";
+import { db, auth } from "../core/firebase.js";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  doc,
+  updateDoc,
+  onSnapshot,
+  orderBy,
+  limit,
+  serverTimestamp,
+  addDoc,
+  getDoc,
+  deleteField
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+// SECURITY: Enforce admin-only access
+requireAdmin();
+
+let currentUser = null;
+auth.onAuthStateChanged((user) => {
+  currentUser = user;
+  if (user) {
+    initDashboard();
+  }
+});
+
+// ============================================================
+// OVERVIEW STATS
+// ============================================================
+
+let statsUnsub = null;
+
+function listenAdminStats() {
+  const statsRef = doc(db, "adminStats", "global");
+  
+  if (statsUnsub) statsUnsub();
+  
+  statsUnsub = onSnapshot(statsRef, (snap) => {
+    if (snap.exists()) {
+      const data = snap.data();
+      const totalJobs = data.totalJobs || 0;
+      const totalEarnings = data.totalEarnings || 0;
+      const avgEarning = totalJobs > 0 ? Math.round(totalEarnings / totalJobs) : 0;
+      
+      const totalJobsEl = document.getElementById("total-jobs");
+      const totalEarningsEl = document.getElementById("total-earnings");
+      const avgEarningEl = document.getElementById("avg-earning");
+      
+      if (totalJobsEl) totalJobsEl.textContent = totalJobs;
+      if (totalEarningsEl) totalEarningsEl.textContent = `₹${totalEarnings}`;
+      if (avgEarningEl) avgEarningEl.textContent = `₹${avgEarning}`;
+    } else {
+      // Initialize if doesn't exist
+      const totalJobsEl = document.getElementById("total-jobs");
+      const totalEarningsEl = document.getElementById("total-earnings");
+      const avgEarningEl = document.getElementById("avg-earning");
+      if (totalJobsEl) totalJobsEl.textContent = "0";
+      if (totalEarningsEl) totalEarningsEl.textContent = "₹0";
+      if (avgEarningEl) avgEarningEl.textContent = "₹0";
+    }
+  });
+}
+
+function loadWorkerStats() {
+  // Count active and pending workers
+  Promise.all([
+    getDocs(query(collection(db, "workers"), where("status", "==", "approved"))),
+    getDocs(query(collection(db, "workers"), where("status", "==", "pending")))
+  ]).then(([activeSnap, pendingSnap]) => {
+    const activeWorkersEl = document.getElementById("active-workers");
+    const pendingWorkersEl = document.getElementById("pending-workers-count");
+    
+    if (activeWorkersEl) activeWorkersEl.textContent = activeSnap.size;
+    if (pendingWorkersEl) pendingWorkersEl.textContent = pendingSnap.size;
+  }).catch(err => console.error("Failed to load worker stats:", err));
+}
+
+// ============================================================
+// SOS ALERTS
+// ============================================================
+
+let sosUnsub = null;
+
+function listenSOSAlerts() {
+  const sosListEl = document.getElementById("sos-alerts-list");
+  if (!sosListEl) return;
+  
+  if (sosUnsub) sosUnsub();
+  
+  const q = query(collection(db, "sosAlerts"), orderBy("createdAt", "desc"), limit(20));
+  sosUnsub = onSnapshot(q, (snap) => {
+    sosListEl.textContent = "";
+    
+    let openCount = 0;
+    snap.forEach((s) => {
+      const data = s.data();
+      if (data.status === "open") openCount++;
+      
+      const alertDiv = document.createElement("div");
+      alertDiv.className = data.status === "open" ? "sos-alert" : "";
+      alertDiv.style.marginBottom = "10px";
+      alertDiv.style.padding = "15px";
+      alertDiv.style.border = "1px solid #ddd";
+      alertDiv.style.borderRadius = "4px";
+      
+      const statusClass = data.status === "open" ? "status-open" : "status-resolved";
+      const createdAt = data.createdAt?.toDate ? data.createdAt.toDate().toLocaleString() : "Unknown";
+      
+      alertDiv.innerHTML = `
+        <strong>🚨 SOS Alert</strong>
+        <div>Role: ${data.role || "unknown"}</div>
+        <div>User ID: ${data.userId || "unknown"}</div>
+        ${data.jobId ? `<div>Job ID: ${data.jobId}</div>` : ""}
+        <div>Message: ${escapeHtml(data.message || "No message")}</div>
+        ${data.location ? `<div>Location: ${escapeHtml(data.location)}</div>` : ""}
+        <div>Created: ${createdAt}</div>
+        <div class="${statusClass}">Status: ${data.status || "open"}</div>
+        ${data.status === "open" ? `<button class="resolve" data-alert-id="${s.id}" data-action="resolve-sos">Resolve</button>` : ""}
+      `;
+      
+      sosListEl.appendChild(alertDiv);
+    });
+    
+    const openSosCountEl = document.getElementById("open-sos-count");
+    if (openSosCountEl) openSosCountEl.textContent = openCount;
+    
+    if (snap.empty) {
+      sosListEl.textContent = "No SOS alerts";
+    }
+  });
+}
+
+async function resolveSOS(alertId) {
+  try {
+    const ref = doc(db, "sosAlerts", alertId);
+    await updateDoc(ref, {
+      status: "resolved",
+      resolvedAt: serverTimestamp(),
+      resolvedBy: currentUser.uid
+    });
+  } catch (err) {
+    console.error("Failed to resolve SOS:", err);
+    alert(err.message || "Failed to resolve SOS");
+  }
+}
+
+// ============================================================
+// JOB MANAGEMENT
+// ============================================================
+
+let jobsUnsub = null;
+
+function listenJobs() {
+  const jobsTableBody = document.querySelector("#jobs-table tbody");
+  if (!jobsTableBody) return;
+  
+  if (jobsUnsub) jobsUnsub();
+  
+  const q = query(collection(db, "jobs"), orderBy("createdAt", "desc"), limit(50));
+  jobsUnsub = onSnapshot(q, (snap) => {
+    jobsTableBody.textContent = "";
+    
+    snap.forEach((s) => {
+      const data = s.data();
+      const tr = document.createElement("tr");
+      
+      const statusClass = data.status === "completed" ? "status-completed" : 
+                         data.status === "cancelled" ? "status-cancelled" : "";
+      
+      const completedDate = data.completedAt?.toDate ? data.completedAt.toDate().toLocaleString() : "-";
+      
+      tr.innerHTML = `
+        <td>${escapeHtml(data.jobTitle || data.title || "N/A")}</td>
+        <td>${data.userId ? data.userId.substring(0, 8) + "..." : "N/A"}</td>
+        <td>${data.workerId ? data.workerId.substring(0, 8) + "..." : "N/A"}</td>
+        <td>₹${data.price || 0}</td>
+        <td>₹${data.adminCommission || 0}</td>
+        <td class="${statusClass}">${data.status || "N/A"}</td>
+        <td>${completedDate}</td>
+        <td>
+          ${data.status !== "completed" ? `<button class="complete" data-job-id="${s.id}" data-action="force-complete">Force Complete</button>` : ""}
+          ${data.status !== "cancelled" && data.status !== "completed" ? `<button class="cancel" data-job-id="${s.id}" data-action="cancel-job">Cancel</button>` : ""}
+        </td>
+      `;
+      
+      jobsTableBody.appendChild(tr);
+    });
+    
+    if (snap.empty) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td colspan='8'>No jobs found</td>";
+      jobsTableBody.appendChild(tr);
+    }
+  });
+}
+
+async function forceCompleteJob(jobId) {
+  if (!confirm("Force complete this job? This action cannot be undone.")) return;
+  
+  try {
+    const ref = doc(db, "jobs", jobId);
+    const jobSnap = await getDoc(ref);
+    
+    if (!jobSnap.exists()) {
+      alert("Job not found");
+      return;
+    }
+    
+    const jobData = jobSnap.data();
+    const jobPrice = jobData.price || 0;
+    const adminCommission = Math.round(jobPrice * 0.05);
+    const workerEarning = jobPrice - adminCommission;
+    
+    // Update job
+    await updateDoc(ref, {
+      status: "completed",
+      completedAt: serverTimestamp(),
+      adminCommission: adminCommission,
+      workerEarning: workerEarning
+    });
+    
+    // Update admin stats
+    const statsRef = doc(db, "adminStats", "global");
+    const statsSnap = await getDoc(statsRef);
+    
+    if (statsSnap.exists()) {
+      const statsData = statsSnap.data();
+      await updateDoc(statsRef, {
+        totalEarnings: (statsData.totalEarnings || 0) + adminCommission,
+        totalJobs: (statsData.totalJobs || 0) + 1,
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      await updateDoc(statsRef, {
+        totalEarnings: adminCommission,
+        totalJobs: 1,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    }
+    
+    alert("Job force completed successfully");
+  } catch (err) {
+    console.error("Failed to force complete job:", err);
+    alert(err.message || "Failed to force complete job");
+  }
+}
+
+async function cancelJob(jobId) {
+  if (!confirm("Cancel this job? This action cannot be undone.")) return;
+  
+  try {
+    const ref = doc(db, "jobs", jobId);
+    await updateDoc(ref, {
+      status: "cancelled",
+      cancelledAt: serverTimestamp()
+    });
+    alert("Job cancelled successfully");
+  } catch (err) {
+    console.error("Failed to cancel job:", err);
+    alert(err.message || "Failed to cancel job");
+  }
+}
+
+// ============================================================
+// WORKER MANAGEMENT
+// ============================================================
+
+let workersUnsub = null;
+
+function listenWorkers() {
+  const workersTableBody = document.querySelector("#workers-table tbody");
+  if (!workersTableBody) return;
+  
+  if (workersUnsub) workersUnsub();
+  
+  const q = query(collection(db, "workers"), orderBy("createdAt", "desc"));
+  workersUnsub = onSnapshot(q, (snap) => {
+    workersTableBody.textContent = "";
+    
+    snap.forEach((s) => {
+      const data = s.data();
+      const tr = document.createElement("tr");
+      
+      const rating = data.ratingAvg ? `${"⭐".repeat(Math.round(data.ratingAvg))} ${data.ratingAvg.toFixed(1)}/5 (${data.ratingCount || 0})` : "No ratings";
+      
+      // SECURITY: Show Aadhar verification status
+      let aadharStatus = "Not provided";
+      if (data.aadharNumber) {
+        if (data.aadharVerified === true) {
+          aadharStatus = "✓ Verified";
+        } else {
+          aadharStatus = "⏳ Pending";
+        }
+      }
+      
+      // Create cells using safe DOM methods
+      const emailCell = document.createElement("td");
+      emailCell.textContent = data.email || data.displayName || "N/A";
+      tr.appendChild(emailCell);
+      
+      const statusCell = document.createElement("td");
+      statusCell.textContent = data.status || "N/A";
+      tr.appendChild(statusCell);
+      
+      const ratingCell = document.createElement("td");
+      ratingCell.textContent = rating;
+      tr.appendChild(ratingCell);
+      
+      const createdCell = document.createElement("td");
+      createdCell.textContent = data.createdAt?.toDate ? data.createdAt.toDate().toLocaleString() : "N/A";
+      tr.appendChild(createdCell);
+      
+      // Aadhar status cell
+      const aadharCell = document.createElement("td");
+      if (data.aadharNumber) {
+        const statusSpan = document.createElement("small");
+        statusSpan.textContent = aadharStatus;
+        aadharCell.appendChild(statusSpan);
+        
+        const br = document.createElement("br");
+        const maskedSpan = document.createElement("small");
+        maskedSpan.style.color = "#666";
+        maskedSpan.textContent = data.aadharNumber.substring(0, 4) + "XXXX" + data.aadharNumber.substring(8);
+        aadharCell.appendChild(br);
+        aadharCell.appendChild(maskedSpan);
+      } else {
+        aadharCell.textContent = "Not provided";
+      }
+      tr.appendChild(aadharCell);
+      
+      // Actions cell
+      const actionsCell = document.createElement("td");
+      if (data.status === "pending") {
+        const approveBtn = document.createElement("button");
+        approveBtn.className = "approve";
+        approveBtn.setAttribute("data-uid", s.id);
+        approveBtn.setAttribute("data-action", "approve-worker");
+        approveBtn.textContent = "Approve";
+        actionsCell.appendChild(approveBtn);
+        
+        const rejectBtn = document.createElement("button");
+        rejectBtn.className = "reject";
+        rejectBtn.setAttribute("data-uid", s.id);
+        rejectBtn.setAttribute("data-action", "reject-worker");
+        rejectBtn.textContent = "Reject";
+        actionsCell.appendChild(rejectBtn);
+      }
+      
+      if (data.aadharNumber && data.aadharVerified !== true) {
+        const verifyBtn = document.createElement("button");
+        verifyBtn.className = "resolve";
+        verifyBtn.setAttribute("data-uid", s.id);
+        verifyBtn.setAttribute("data-action", "verify-aadhar");
+        verifyBtn.textContent = "Verify Aadhar";
+        verifyBtn.title = `Aadhar: ${aadharStatus}`;
+        actionsCell.appendChild(verifyBtn);
+      }
+      tr.appendChild(actionsCell);
+      
+      workersTableBody.appendChild(tr);
+    });
+    
+    if (snap.empty) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td colspan='5'>No workers found</td>";
+      workersTableBody.appendChild(tr);
+    }
+    
+    loadWorkerStats();
+  });
+}
+
+async function setWorkerStatus(uid, status) {
+  try {
+    const ref = doc(db, "workers", uid);
+    await updateDoc(ref, { status });
+  } catch (err) {
+    console.error(`Failed to set status for ${uid}:`, err);
+    alert(err.message || "Operation failed");
+  }
+}
+
+async function verifyAadhar(uid) {
+  if (!confirm("Mark this worker's Aadhar as verified? This action confirms the Aadhar document has been checked.")) return;
+  
+  try {
+    const ref = doc(db, "workers", uid);
+    await updateDoc(ref, {
+      aadharVerified: true,
+      aadharVerifiedAt: serverTimestamp(),
+      aadharVerifiedBy: currentUser.uid
+    });
+    alert("Aadhar marked as verified successfully");
+  } catch (err) {
+    console.error(`Failed to verify Aadhar for ${uid}:`, err);
+    alert(err.message || "Operation failed");
+  }
+}
+
+// ============================================================
+// REVIEW MODERATION
+// ============================================================
+
+let reviewsUnsub = null;
+
+function listenReviews() {
+  const reviewsTableBody = document.querySelector("#reviews-table tbody");
+  if (!reviewsTableBody) return;
+  
+  if (reviewsUnsub) reviewsUnsub();
+  
+  // SECURITY: Simplified query that doesn't require composite index
+  // Order by reviewedAt (most recent first) and filter ratings client-side
+  const q = query(
+    collection(db, "jobs"),
+    orderBy("reviewedAt", "desc"),
+    limit(100)
+  );
+  
+  reviewsUnsub = onSnapshot(q, (snap) => {
+    reviewsTableBody.textContent = "";
+    
+    let reviewCount = 0;
+    
+    snap.forEach((s) => {
+      const data = s.data();
+      // SECURITY: Filter out jobs without ratings client-side
+      if (!data.rating) return;
+      
+      reviewCount++;
+      const tr = document.createElement("tr");
+      
+      tr.innerHTML = `
+        <td>${escapeHtml(data.jobTitle || data.title || "N/A")}</td>
+        <td>${"⭐".repeat(data.rating)} ${data.rating}/5</td>
+        <td>${escapeHtml(data.review || "No review text")}</td>
+        <td>${data.userId ? data.userId.substring(0, 8) + "..." : "N/A"}</td>
+        <td>${data.workerId ? data.workerId.substring(0, 8) + "..." : "N/A"}</td>
+        <td>
+          <button class="reject" data-job-id="${s.id}" data-action="delete-review">Delete Review</button>
+        </td>
+      `;
+      
+      reviewsTableBody.appendChild(tr);
+    });
+    
+    if (reviewCount === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td colspan='6'>No reviews found</td>";
+      reviewsTableBody.appendChild(tr);
+    }
+  }, (err) => {
+    // SECURITY: Fallback if query fails
+    console.error("Reviews query failed:", err);
+    const reviewsTableBody = document.querySelector("#reviews-table tbody");
+    if (reviewsTableBody) {
+      reviewsTableBody.innerHTML = "<tr><td colspan='6'>Error loading reviews. Please refresh the page.</td></tr>";
+    }
+  });
+}
+
+// SECURITY: Fallback function removed - main query now handles everything without requiring index
+
+async function deleteReview(jobId) {
+  if (!confirm("Delete this review? This action cannot be undone.")) return;
+  
+  try {
+    const ref = doc(db, "jobs", jobId);
+    await updateDoc(ref, {
+      rating: deleteField(),
+      review: deleteField(),
+      reviewedAt: deleteField()
+    });
+    alert("Review deleted successfully");
+  } catch (err) {
+    console.error("Failed to delete review:", err);
+    alert(err.message || "Failed to delete review");
+  }
+}
+
+// ============================================================
+// CHAT SUPPORT
+// ============================================================
+
+let chatsUnsub = null;
+
+function listenChats() {
+  const chatsListEl = document.getElementById("chats-list");
+  if (!chatsListEl) return;
+  
+  if (chatsUnsub) chatsUnsub();
+  
+  const q = query(collection(db, "supportChats"), orderBy("createdAt", "desc"), limit(20));
+  chatsUnsub = onSnapshot(q, (snap) => {
+    chatsListEl.textContent = "";
+    
+    snap.forEach((s) => {
+      const data = s.data();
+      
+      const chatDiv = document.createElement("div");
+      chatDiv.style.border = "1px solid #ddd";
+      chatDiv.style.borderRadius = "4px";
+      chatDiv.style.padding = "15px";
+      chatDiv.style.marginBottom = "15px";
+      chatDiv.style.background = data.status === "open" ? "#fff" : "#f5f5f5";
+      
+      chatDiv.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <strong>Chat with ${data.role || "user"}</strong>
+          <span class="${data.status === "open" ? "status-open" : "status-resolved"}">${data.status || "open"}</span>
+        </div>
+        <div>User ID: ${data.createdBy ? data.createdBy.substring(0, 12) + "..." : "N/A"}</div>
+        <div>Created: ${data.createdAt?.toDate ? data.createdAt.toDate().toLocaleString() : "N/A"}</div>
+        <div class="chat-container" id="chat-${s.id}" style="max-height: 200px; overflow-y: auto; margin: 10px 0; padding: 10px; background: #fafafa; border: 1px solid #ddd; border-radius: 4px;">
+          Loading messages...
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <input type="text" class="chat-input" id="chat-input-${s.id}" placeholder="Type your message..." style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px;" />
+          <button class="resolve" data-chat-id="${s.id}" data-action="send-message">Send</button>
+          ${data.status === "open" ? `<button class="resolve" data-chat-id="${s.id}" data-action="close-chat">Close</button>` : ""}
+        </div>
+      `;
+      
+      chatsListEl.appendChild(chatDiv);
+      
+      // Load messages for this chat
+      listenChatMessages(s.id);
+    });
+    
+    if (snap.empty) {
+      chatsListEl.textContent = "No support chats";
+    }
+  });
+}
+
+let messageUnsubs = {};
+
+function listenChatMessages(chatId) {
+  if (messageUnsubs[chatId]) messageUnsubs[chatId]();
+  
+  const messagesContainer = document.getElementById(`chat-${chatId}`);
+  if (!messagesContainer) return;
+  
+  const q = query(
+    collection(db, "supportChats", chatId, "messages"),
+    orderBy("createdAt", "asc")
+  );
+  
+  messageUnsubs[chatId] = onSnapshot(q, (snap) => {
+    messagesContainer.textContent = "";
+    
+    snap.forEach((s) => {
+      const data = s.data();
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `chat-message ${data.senderRole === "admin" ? "admin" : ""}`;
+      msgDiv.style.marginBottom = "8px";
+      msgDiv.style.padding = "8px";
+      msgDiv.style.background = data.senderRole === "admin" ? "#e3f2fd" : "white";
+      msgDiv.style.borderRadius = "4px";
+      
+      const time = data.createdAt?.toDate ? data.createdAt.toDate().toLocaleTimeString() : "";
+      msgDiv.innerHTML = `
+        <strong>${data.senderRole === "admin" ? "Admin" : data.senderRole || "User"}</strong>
+        <div>${escapeHtml(data.message || "")}</div>
+        <small style="color: #666;">${time}</small>
+      `;
+      
+      messagesContainer.appendChild(msgDiv);
+    });
+    
+    // Scroll to bottom
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  });
+}
+
+async function sendChatMessage(chatId) {
+  const inputEl = document.getElementById(`chat-input-${chatId}`);
+  if (!inputEl || !currentUser) return;
+  
+  const message = inputEl.value.trim();
+  if (!message) return;
+  
+  try {
+    await addDoc(collection(db, "supportChats", chatId, "messages"), {
+      senderId: currentUser.uid,
+      senderRole: "admin",
+      message: message,
+      createdAt: serverTimestamp()
+    });
+    
+    inputEl.value = "";
+  } catch (err) {
+    console.error("Failed to send message:", err);
+    alert(err.message || "Failed to send message");
+  }
+}
+
+async function closeChat(chatId) {
+  try {
+    const ref = doc(db, "supportChats", chatId);
+    await updateDoc(ref, {
+      status: "closed",
+      closedAt: serverTimestamp(),
+      closedBy: currentUser.uid
+    });
+  } catch (err) {
+    console.error("Failed to close chat:", err);
+    alert(err.message || "Failed to close chat");
+  }
+}
+
+// ============================================================
+// EVENT HANDLERS
+// ============================================================
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  
+  const action = btn.getAttribute("data-action");
+  
+  if (action === "approve-worker") {
+    const uid = btn.getAttribute("data-uid");
+    if (uid) await setWorkerStatus(uid, "approved");
+  }
+  
+  if (action === "reject-worker") {
+    const uid = btn.getAttribute("data-uid");
+    if (uid) await setWorkerStatus(uid, "rejected");
+  }
+  
+  if (action === "verify-aadhar") {
+    const uid = btn.getAttribute("data-uid");
+    if (uid) await verifyAadhar(uid);
+  }
+  
+  if (action === "resolve-sos") {
+    const alertId = btn.getAttribute("data-alert-id");
+    if (alertId) await resolveSOS(alertId);
+  }
+  
+  if (action === "force-complete") {
+    const jobId = btn.getAttribute("data-job-id");
+    if (jobId) await forceCompleteJob(jobId);
+  }
+  
+  if (action === "cancel-job") {
+    const jobId = btn.getAttribute("data-job-id");
+    if (jobId) await cancelJob(jobId);
+  }
+  
+  if (action === "delete-review") {
+    const jobId = btn.getAttribute("data-job-id");
+    if (jobId) await deleteReview(jobId);
+  }
+  
+  if (action === "send-message") {
+    const chatId = btn.getAttribute("data-chat-id");
+    if (chatId) await sendChatMessage(chatId);
+  }
+  
+  if (action === "close-chat") {
+    const chatId = btn.getAttribute("data-chat-id");
+    if (chatId) await closeChat(chatId);
+  }
+});
+
+// Handle Enter key in chat inputs
+document.addEventListener("keypress", (e) => {
+  if (e.key === "Enter" && e.target.classList.contains("chat-input")) {
+    const chatId = e.target.id.replace("chat-input-", "");
+    sendChatMessage(chatId);
+  }
+});
+
+// ============================================================
+// HELPER FUNCTIONS
+// ============================================================
+
+function escapeHtml(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function formatDate(ts) {
+  if (!ts) return "-";
+  try {
+    const d = ts.toDate ? ts.toDate() : new Date(ts);
+    return d.toLocaleString();
+  } catch (e) {
+    return String(ts);
+  }
+}
+
+// ============================================================
+// AADHAAR VERIFICATION MANAGEMENT
+// ============================================================
+
+let verificationUnsub = null;
+
+function listenAadhaarVerifications() {
+  const tbody = document.querySelector('#verification-table tbody');
+  if (!tbody) return;
+  
+  if (verificationUnsub) verificationUnsub();
+  
+  // Query workers with pending verification
+  const workersRef = collection(db, 'workers');
+  const q = query(workersRef, where('verification.verified', '==', false));
+  
+  verificationUnsub = onSnapshot(q, (snapshot) => {
+    tbody.innerHTML = '';
+    
+    if (snapshot.empty) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: #666;">No pending verifications</td></tr>';
+      return;
+    }
+
+    snapshot.forEach((docSnap) => {
+      const worker = docSnap.data();
+      const workerId = docSnap.id;
+      const verification = worker.verification || {};
+      
+      const tr = document.createElement('tr');
+      
+      // Worker Name
+      const nameCell = document.createElement('td');
+      nameCell.textContent = worker.displayName || 'N/A';
+      tr.appendChild(nameCell);
+      
+      // Email
+      const emailCell = document.createElement('td');
+      emailCell.textContent = worker.email || 'N/A';
+      emailCell.style.fontSize = '12px';
+      tr.appendChild(emailCell);
+      
+      // File Name
+      const fileCell = document.createElement('td');
+      fileCell.textContent = verification.fileName || 'N/A';
+      fileCell.style.fontSize = '12px';
+      tr.appendChild(fileCell);
+      
+      // Upload Date
+      const dateCell = document.createElement('td');
+      if (verification.uploadedAt) {
+        const date = verification.uploadedAt.toDate ? verification.uploadedAt.toDate() : new Date(verification.uploadedAt);
+        dateCell.textContent = date.toLocaleDateString('en-IN');
+      } else {
+        dateCell.textContent = 'N/A';
+      }
+      dateCell.style.fontSize = '12px';
+      tr.appendChild(dateCell);
+      
+      // Status
+      const statusCell = document.createElement('td');
+      const statusBadge = document.createElement('span');
+      statusBadge.className = 'status-badge status-pending';
+      statusBadge.textContent = '⏳ Pending';
+      statusCell.appendChild(statusBadge);
+      tr.appendChild(statusCell);
+      
+      // Actions
+      const actionsCell = document.createElement('td');
+      actionsCell.style.display = 'flex';
+      actionsCell.style.gap = '8px';
+      
+      // View File Button
+      const viewBtn = document.createElement('button');
+      viewBtn.textContent = '👁️ View';
+      viewBtn.className = 'btn-view';
+      viewBtn.onclick = () => viewAadhaarFile(verification.offlineAadhaarFile, verification.fileName);
+      actionsCell.appendChild(viewBtn);
+      
+      // Approve Button
+      const approveBtn = document.createElement('button');
+      approveBtn.textContent = '✅ Approve';
+      approveBtn.className = 'btn-approve';
+      approveBtn.onclick = () => approveAadhaar(workerId, worker.displayName);
+      actionsCell.appendChild(approveBtn);
+      
+      // Reject Button
+      const rejectBtn = document.createElement('button');
+      rejectBtn.textContent = '❌ Reject';
+      rejectBtn.className = 'btn-reject';
+      rejectBtn.onclick = () => rejectAadhaar(workerId, worker.displayName);
+      actionsCell.appendChild(rejectBtn);
+      
+      tr.appendChild(actionsCell);
+      tbody.appendChild(tr);
+    });
+  }, (error) => {
+    console.error('Error listening to verifications:', error);
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: red;">Error loading verifications</td></tr>';
+  });
+}
+
+function viewAadhaarFile(fileData, fileName) {
+  if (!fileData) {
+    alert('File data not available');
+    return;
+  }
+  
+  // Open file in new tab
+  const newWindow = window.open();
+  if (newWindow) {
+    newWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>${fileName}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; }
+          .info { background: #f0f0f0; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+          .download-btn { 
+            background: #6366f1; 
+            color: white; 
+            padding: 10px 20px; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-size: 14px;
+          }
+          .download-btn:hover { background: #4f46e5; }
+        </style>
+      </head>
+      <body>
+        <div class="info">
+          <h2>📄 ${fileName}</h2>
+          <p><strong>Note:</strong> This is the Offline Aadhaar file uploaded by the worker.</p>
+          <p>Use the download button below to save and verify the file with the Share Code provided by the worker.</p>
+        </div>
+        <button class="download-btn" onclick="downloadFile()">⬇️ Download File</button>
+        <script>
+          function downloadFile() {
+            const link = document.createElement('a');
+            link.href = '${fileData}';
+            link.download = '${fileName}';
+            link.click();
+          }
+        </script>
+      </body>
+      </html>
+    `);
+  }
+}
+
+async function approveAadhaar(workerId, workerName) {
+  if (!confirm(`Approve Aadhaar verification for ${workerName}?`)) return;
+  
+  try {
+    const workerRef = doc(db, 'workers', workerId);
+    await updateDoc(workerRef, {
+      'verification.verified': true,
+      'verification.verifiedAt': serverTimestamp(),
+      'verification.verifiedBy': currentUser.uid,
+      'status': 'approved'
+    });
+    alert(`✅ ${workerName}'s Aadhaar verified and account approved!`);
+  } catch (error) {
+    console.error('Error approving Aadhaar:', error);
+    alert('Failed to approve: ' + error.message);
+  }
+}
+
+async function rejectAadhaar(workerId, workerName) {
+  const reason = prompt(`Reject Aadhaar for ${workerName}?\n\nEnter rejection reason (optional):`);
+  if (reason === null) return; // Cancelled
+  
+  try {
+    const workerRef = doc(db, 'workers', workerId);
+    await updateDoc(workerRef, {
+      'verification.verified': false,
+      'verification.rejectedAt': serverTimestamp(),
+      'verification.rejectedBy': currentUser.uid,
+      'verification.rejectionReason': reason || 'Invalid Aadhaar document',
+      'status': 'rejected'
+    });
+    alert(`❌ ${workerName}'s Aadhaar verification rejected.`);
+  } catch (error) {
+    console.error('Error rejecting Aadhaar:', error);
+    alert('Failed to reject: ' + error.message);
+  }
+}
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+
+function initDashboard() {
+  listenAdminStats();
+  listenAadhaarVerifications();
+  listenSOSAlerts();
+  listenJobs();
+  listenWorkers();
+  listenReviews();
+  listenChats();
+  loadWorkerStats();
+}

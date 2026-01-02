@@ -1,0 +1,30 @@
+{
+  "name": "taskwave-functions",
+  "description": "Cloud Functions for TaskWave - Secure OTP generation and server-side operations",
+  "scripts": {
+    "lint": "eslint .",
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^7.0.2",
+    "razorpay": "^2.9.6",
+    "node-stream-zip": "^1.15.0",
+    "xmldom": "^0.1.31",
+    "xpath": "^0.0.32"
+  },
+  "devDependencies": {
+    "eslint": "^8.15.0",
+    "eslint-config-google": "^0.14.0",
+    "firebase-functions-test": "^3.1.0"
+  },
+  "private": true
+}

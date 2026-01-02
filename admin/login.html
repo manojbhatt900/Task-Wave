@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Admin Login</title>
+		<style>
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+			body {
+				font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+				background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+				min-height: 100vh;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 20px;
+			}
+			main {
+				background: white;
+				border-radius: 12px;
+				padding: 40px;
+				box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+				max-width: 400px;
+				width: 100%;
+			}
+			h1 {
+				color: #2c3e50;
+				margin-bottom: 30px;
+				text-align: center;
+				font-size: 28px;
+			}
+			form {
+				display: flex;
+				flex-direction: column;
+				gap: 20px;
+			}
+			label {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				color: #555;
+				font-weight: 500;
+			}
+			input[type="email"],
+			input[type="password"] {
+				padding: 12px;
+				border: 2px solid #e0e0e0;
+				border-radius: 6px;
+				font-size: 16px;
+				transition: border-color 0.3s;
+			}
+			input[type="email"]:focus,
+			input[type="password"]:focus {
+				outline: none;
+				border-color: #667eea;
+			}
+			button[type="submit"] {
+				padding: 12px 24px;
+				background: #667eea;
+				color: white;
+				border: none;
+				border-radius: 6px;
+				font-size: 16px;
+				font-weight: 600;
+				cursor: pointer;
+				transition: background 0.3s;
+			}
+			button[type="submit"]:hover:not(:disabled) {
+				background: #5568d3;
+			}
+			button[type="submit"]:disabled {
+				background: #ccc;
+				cursor: not-allowed;
+			}
+			p {
+				margin-top: 20px;
+				text-align: center;
+			}
+			a {
+				color: #667eea;
+				text-decoration: none;
+			}
+			a:hover {
+				text-decoration: underline;
+			}
+			.info-box {
+				background: #f0f7ff;
+				border-left: 4px solid #667eea;
+				padding: 12px;
+				margin-bottom: 20px;
+				border-radius: 4px;
+				font-size: 14px;
+				color: #555;
+			}
+			.error-message {
+				background: #ffebee;
+				border-left: 4px solid #e74c3c;
+				padding: 12px;
+				margin-bottom: 20px;
+				border-radius: 4px;
+				color: #c0392b;
+				display: none;
+				white-space: pre-line;
+				font-size: 14px;
+				line-height: 1.5;
+			}
+			.info-box ol {
+				margin: 8px 0 0 20px;
+				font-size: 13px;
+			}
+			.info-box code {
+				background: #f0f0f0;
+				padding: 2px 6px;
+				border-radius: 3px;
+				font-family: monospace;
+				font-size: 12px;
+			}
+			input:invalid {
+				border-color: #e74c3c;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>🔐 Admin Login</h1>
+			
+			<div class="info-box">
+				<strong>⚠️ Important:</strong> Admin accounts must be created in Firebase Authentication AND Firestore. If you don't have an account, follow these steps:
+				<ol style="margin: 8px 0 0 20px; font-size: 13px;">
+					<li>Create account in Firebase Console → Authentication → Users</li>
+					<li>Create document in Firestore: <code>admins/{uid}</code> with <code>role: "admin"</code></li>
+				</ol>
+				<strong style="color: #e74c3c; display: block; margin-top: 8px;">⚠️ Make sure you enter BOTH email AND password!</strong>
+			</div>
+			
+			<div class="error-message" id="error-message"></div>
+
+			<form id="admin-login-form">
+				<label>
+					Email
+					<input type="email" name="email" required autocomplete="email" placeholder="admin@example.com" />
+				</label>
+				<label>
+					Password (for email/password accounts only)
+					<input type="password" name="password" autocomplete="current-password" placeholder="Enter your password (if using email/password)" />
+					<small style="color: #666; font-size: 12px; margin-top: 4px; display: block;">Leave empty if using Google Sign-in</small>
+				</label>
+				<button type="submit">Sign in with Email</button>
+			</form>
+			
+			<div style="text-align: center; margin: 20px 0; position: relative;">
+				<div style="border-top: 1px solid #ddd; margin: 20px 0;"></div>
+				<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 0 15px; color: #666;">OR</div>
+			</div>
+			
+			<button id="google-signin-btn" style="width: 100%; padding: 12px 24px; background: #4285f4; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;">
+				<svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+					<path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4"/>
+					<path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" fill="#34A853"/>
+					<path d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.348 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z" fill="#FBBC05"/>
+					<path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+				</svg>
+				Sign in with Google
+			</button>
+
+			<p><a href="/index.html">← Back to Home</a></p>
+		</main>
+
+		<script type="module" src="/assets/js/admin/login.js"></script>
+	</body>
+</html>

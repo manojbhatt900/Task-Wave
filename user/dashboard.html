@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>User Dashboard</title>
+	</head>
+	<body>
+		<header class="topbar mobile">
+			<div class="left">
+				<h1 id="greeting">Hello, User</h1>
+				<div id="location-row" class="location-row">
+					<span id="location-text">Detecting location...</span>
+				</div>
+			</div>
+			<div class="right">
+				<button id="sos-btn" class="sos-btn" style="background: #e74c3c; color: white; border: none; padding: 8px 16px; border-radius: 4px; margin-right: 10px; font-weight: bold;">🚨 SOS</button>
+				<button id="chat-support-btn" class="chat-btn" style="background: #3498db; color: white; border: none; padding: 8px 16px; border-radius: 4px; margin-right: 10px;">💬 Support</button>
+				<button id="notifications-btn" class="notification-btn" style="background: #9b59b6; color: white; border: none; padding: 8px 16px; border-radius: 4px; margin-right: 10px; position: relative;">
+					🔔
+					<span id="notification-badge" style="position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 12px; display: none; text-align: center; line-height: 18px;">0</span>
+				</button>
+				<button id="lang-toggle" class="lang-btn">EN | हिंदी</button>
+				<button id="profile-btn" aria-label="Profile" class="avatar">👤</button>
+			</div>
+		</header>
+
+		<main class="container mobile">
+			<section class="card post-card">
+				<button id="post-job-btn" class="post-job-big">Post a Job</button>
+				<div class="quick-row">
+					<button class="pill green">⚡ Need it now</button>
+					<button class="pill">🕒 Need it later</button>
+				</div>
+				<div class="price-chips">
+					<button class="chip">₹200</button>
+					<button class="chip">₹300</button>
+					<button class="chip">Flexible</button>
+				</div>
+				<div class="location-card">
+					<span class="loc-label">Your location:</span>
+					<span id="location-text-small">Detecting...</span>
+					<button id="edit-location" class="btn-small">Edit</button>
+				</div>
+				<!-- job-form-area for posting forms -->
+				<div id="job-form-area"></div>
+			</section>
+
+			<section class="card jobs-card">
+				<div class="search-filters">
+					<input type="text" id="job-search" placeholder="Search jobs..." style="padding: 8px; margin-bottom: 10px; width: 100%;">
+					<div style="display: flex; gap: 10px; margin-bottom: 10px;">
+						<select id="job-type-filter" style="flex: 1; padding: 8px;">
+							<option value="">All Job Types</option>
+							<option value="instant">Instant</option>
+							<option value="schedule">Scheduled</option>
+							<option value="permanent">Permanent</option>
+						</select>
+						<select id="worker-type-filter" style="flex: 1; padding: 8px;">
+							<option value="">All Worker Types</option>
+							<option value="skilled">Skilled</option>
+							<option value="non-skilled">Non-Skilled</option>
+						</select>
+					</div>
+					<div style="display: flex; gap: 10px; margin-bottom: 15px;">
+						<input type="number" id="min-price-filter" placeholder="Min Price" style="flex: 1; padding: 8px;">
+						<input type="number" id="max-price-filter" placeholder="Max Price" style="flex: 1; padding: 8px;">
+					</div>
+				</div>
+				<h2 id="active-jobs-title">Your Active Jobs</h2>
+				<div id="jobs-list">Loading...</div>
+			</section>
+
+			<section class="card jobs-card" id="completed-jobs-section" style="display:none;">
+				<h2>Completed Jobs</h2>
+				<div id="completed-jobs-list">Loading...</div>
+			</section>
+
+			<!-- Chat Support Modal -->
+			<div id="chat-modal" style="display:none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; padding: 20px;">
+				<div style="background: white; max-width: 600px; margin: 50px auto; border-radius: 8px; padding: 20px; max-height: 80vh; display: flex; flex-direction: column;">
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+						<h2>💬 Chat with Support</h2>
+						<button id="close-chat-modal" style="background: #e74c3c; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">Close</button>
+					</div>
+					<div id="chat-messages" style="flex: 1; overflow-y: auto; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; background: #fafafa; min-height: 300px; max-height: 400px;">
+						<div>Loading chat...</div>
+					</div>
+					<div style="display: flex; gap: 10px;">
+						<input type="text" id="chat-input" placeholder="Type your message..." style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;" />
+						<button id="send-chat-btn" style="background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer;">Send</button>
+					</div>
+				</div>
+			</div>
+			
+			<!-- Notifications Modal -->
+			<div id="notifications-modal" style="display:none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; padding: 20px;">
+				<div style="background: white; max-width: 600px; margin: 50px auto; border-radius: 8px; padding: 20px; max-height: 80vh; display: flex; flex-direction: column;">
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+						<h2>🔔 Notifications</h2>
+						<button id="close-notifications-modal" style="background: #e74c3c; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">Close</button>
+					</div>
+					<div id="notifications-list" style="flex: 1; overflow-y: auto; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; background: #fafafa; min-height: 300px; max-height: 400px;">
+						<div>Loading notifications...</div>
+					</div>
+					<div style="display: flex; justify-content: flex-end;">
+						<button id="mark-all-read-btn" style="background: #27ae60; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer;">Mark All as Read</button>
+					</div>
+				</div>
+			</div>
+		</main>
+
+		<script type="module" src="/user/lang.js"></script>
+		<link rel="stylesheet" href="/user/dashboard.css" />
+		<!-- Dev seeder: safe to include in all envs; it only runs on localhost -->
+		<script type="module" src="/devSeedWorkers.js"></script>
+		<script type="module" src="/assets/js/user/dashboard.js"></script>
+	</body>
+</html>

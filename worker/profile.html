@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Worker Profile</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <style>
+        .profile-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .profile-card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .profile-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: #6366f1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            color: white;
+            margin-right: 20px;
+        }
+        .profile-info h2 {
+            margin: 0 0 10px 0;
+            color: #1f2937;
+        }
+        .profile-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .status-approved { background: #dcfce7; color: #166534; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-rejected { background: #fee2e2; color: #991b1b; }
+        .profile-section {
+            margin-bottom: 30px;
+        }
+        .profile-section h3 {
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            color: #374151;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .info-label {
+            font-weight: 500;
+            color: #6b7280;
+        }
+        .info-value {
+            color: #1f2937;
+            text-align: right;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #374151;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        .btn {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        .btn:hover {
+            background: #4f46e5;
+        }
+        .btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        .alert {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .alert-success { background: #dcfce7; color: #166534; }
+        .alert-error { background: #fee2e2; color: #dc2626; }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <div class="profile-card">
+            <div class="profile-header">
+                <div class="profile-avatar" id="profile-avatar">👤</div>
+                <div class="profile-info">
+                    <h2 id="worker-name">Worker Name</h2>
+                    <p id="worker-email">worker@example.com</p>
+                    <span id="worker-status" class="profile-status status-pending">Pending Approval</span>
+                </div>
+            </div>
+            
+            <div id="profile-message"></div>
+            
+            <form id="profile-form">
+                <div class="profile-section">
+                    <h3>Personal Information</h3>
+                    <div class="form-group">
+                        <label for="pf-name">Full Name</label>
+                        <input type="text" id="pf-name" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-phone">Phone Number</label>
+                        <input type="tel" id="pf-phone" />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-bio">Bio</label>
+                        <textarea id="pf-bio" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-address">Address</label>
+                        <textarea id="pf-address" rows="2" required></textarea>
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h3>Skills & Type</h3>
+                    <div class="form-group">
+                        <label for="pf-skillType">Worker Type</label>
+                        <select id="pf-skillType" required>
+                            <option value="non-skilled">Non-Skilled</option>
+                            <option value="skilled">Skilled</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="certificate-block">
+                        <label for="pf-certificate">Certificate (Optional)</label>
+                        <input type="file" id="pf-certificate" accept="image/*,application/pdf" />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-skills">Skills (comma separated)</label>
+                        <input type="text" id="pf-skills" placeholder="e.g., plumbing, electrical, carpentry" />
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h3>Bank Details</h3>
+                    <div class="form-group">
+                        <label for="pf-bank-name">Account Holder Name</label>
+                        <input type="text" id="pf-bank-name" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-bank-account">Account Number</label>
+                        <input type="text" id="pf-bank-account" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-bank-ifsc">IFSC Code</label>
+                        <input type="text" id="pf-bank-ifsc" required placeholder="e.g., SBIN0001234" />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-bank-bankname">Bank Name</label>
+                        <input type="text" id="pf-bank-bankname" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-bank-branch">Branch Name</label>
+                        <input type="text" id="pf-bank-branch" required />
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h3>Aadhaar Verification</h3>
+                    <div class="form-group">
+                        <label for="pf-offline-aadhaar">Offline Aadhaar File (ZIP/XML)</label>
+                        <input type="file" id="pf-offline-aadhaar" accept=".zip,.xml" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-share-code">Share Code (4 digits)</label>
+                        <input type="text" id="pf-share-code" maxlength="4" placeholder="e.g., 1234" required />
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="pf-photo">Profile Photo (Optional)</label>
+                    <input type="file" id="pf-photo" accept="image/*" />
+                </div>
+                
+
+                
+                <button type="submit" id="pf-save" class="btn">Save Profile</button>
+                <button type="button" id="pf-cancel" class="btn" style="background: #6b7280; margin-left: 10px;">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { protectPage } from '/assets/js/core/guard.js';
+        import { auth, db } from '/assets/js/core/firebase.js';
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { fetchUserRecord } from "/assets/js/core/auth-core.js";
+        
+        protectPage(['worker']);
+        
+        // Load profile data when page loads
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                const rec = await fetchUserRecord(user.uid);
+                if (rec && rec.data.role === 'worker') {
+                    loadProfileData(rec);
+                }
+            }
+        });
+        
+        // Load profile data into form
+        async function loadProfileData(rec) {
+            const data = rec.data;
+            
+            document.getElementById('pf-name').value = data.displayName || '';
+            document.getElementById('pf-bio').value = data.bio || '';
+            document.getElementById('pf-phone').value = data.phone || '';
+            document.getElementById('pf-address').value = data.address || '';
+            document.getElementById('pf-skillType').value = data.skillType || 'non-skilled';
+            document.getElementById('pf-skills').value = Array.isArray(data.skills) ? data.skills.join(',') : '';
+            
+            // Load bank details
+            const bankDetails = data.bankDetails || {};
+            document.getElementById('pf-bank-name').value = bankDetails.accountHolderName || '';
+            document.getElementById('pf-bank-account').value = bankDetails.accountNumber || '';
+            document.getElementById('pf-bank-ifsc').value = bankDetails.ifscCode || '';
+            document.getElementById('pf-bank-bankname').value = bankDetails.bankName || '';
+            document.getElementById('pf-bank-branch').value = bankDetails.branchName || '';
+            
+            // Load location
+            if (data.location && data.location.lat && data.location.lng) {
+                document.getElementById('pf-location').value = `${data.location.lat.toFixed(6)}, ${data.location.lng.toFixed(6)}`;
+            }
+            
+            // Update profile display
+            document.getElementById('worker-name').textContent = data.displayName || 'Worker Name';
+            document.getElementById('worker-email').textContent = data.email || 'worker@example.com';
+            
+            const statusEl = document.getElementById('worker-status');
+            const status = data.status || 'pending';
+            statusEl.textContent = status.charAt(0).toUpperCase() + status.slice(1) + ' Approval';
+            statusEl.className = `profile-status status-${status}`;
+            
+            // Show certificate block if skilled
+            const certBlock = document.getElementById('certificate-block');
+            if (certBlock) {
+                certBlock.style.display = document.getElementById('pf-skillType').value === 'skilled' ? 'block' : 'none';
+            }
+        }
+        
+        // Fetch location
+        document.getElementById('pf-fetch-location').addEventListener('click', async () => {
+            const locationInput = document.getElementById('pf-location');
+            if (!navigator.geolocation) {
+                locationInput.value = 'Location not supported';
+                return;
+            }
+            
+            locationInput.value = 'Fetching...';
+            
+            try {
+                const position = await new Promise((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 60000
+                    });
+                });
+                
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                locationInput.value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+            } catch (err) {
+                locationInput.value = 'Location access denied';
+                console.error('Location error:', err);
+            }
+        });
+        
+        // Toggle certificate block
+        document.getElementById('pf-skillType').addEventListener('change', (e) => {
+            const certBlock = document.getElementById('certificate-block');
+            if (certBlock) {
+                certBlock.style.display = e.target.value === 'skilled' ? 'block' : 'none';
+            }
+        });
+        
+        // Form submission
+        document.getElementById('profile-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const messageEl = document.getElementById('profile-message');
+            messageEl.className = 'alert alert-error';
+            messageEl.textContent = 'Saving profile...';
+            
+            try {
+                const user = auth.currentUser;
+                if (!user) throw new Error('User not authenticated');
+                
+                // Get form values
+                const displayName = document.getElementById('pf-name').value.trim();
+                const bio = document.getElementById('pf-bio').value.trim();
+                const phone = document.getElementById('pf-phone').value.trim();
+                const address = document.getElementById('pf-address').value.trim();
+                const skillType = document.getElementById('pf-skillType').value;
+                const skills = document.getElementById('pf-skills').value.split(',').map(s => s.trim()).filter(Boolean);
+                
+                // Bank details
+                const bankDetails = {
+                    accountHolderName: document.getElementById('pf-bank-name').value.trim(),
+                    accountNumber: document.getElementById('pf-bank-account').value.trim(),
+                    ifscCode: document.getElementById('pf-bank-ifsc').value.trim().toUpperCase(),
+                    bankName: document.getElementById('pf-bank-bankname').value.trim(),
+                    branchName: document.getElementById('pf-bank-branch').value.trim(),
+                    updatedAt: serverTimestamp()
+                };
+                
+                // Parse location
+                const locationStr = document.getElementById('pf-location').value;
+                let location = null;
+                if (locationStr && locationStr.includes(',')) {
+                    const [lat, lng] = locationStr.split(',').map(Number);
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        location = { lat, lng, updatedAt: serverTimestamp() };
+                    }
+                }
+                
+                // Validation
+                if (!displayName) throw new Error('Display name is required');
+                if (!address) throw new Error('Address is required');
+                if (!bankDetails.accountHolderName) throw new Error('Account holder name is required');
+                if (!bankDetails.accountNumber || bankDetails.accountNumber.length < 9) throw new Error('Valid account number is required');
+                if (!bankDetails.ifscCode || bankDetails.ifscCode.length !== 11) throw new Error('Valid IFSC code is required');
+                if (!location) throw new Error('Location is required');
+                
+                const workerRef = doc(db, 'workers', user.uid);
+                await updateDoc(workerRef, {
+                    displayName,
+                    bio: bio || null,
+                    phone: phone || null,
+                    address,
+                    skillType,
+                    skills,
+                    bankDetails,
+                    location,
+                    profileCompleted: true,
+                    profileUpdatedAt: serverTimestamp()
+                });
+                
+                messageEl.className = 'alert alert-success';
+                messageEl.textContent = 'Profile updated successfully!';
+                
+                // Update display
+                document.getElementById('worker-name').textContent = displayName;
+                
+                setTimeout(() => {
+                    messageEl.textContent = '';
+                    messageEl.className = '';
+                }, 3000);
+
+            } catch (err) {
+                messageEl.textContent = 'Error: ' + err.message;
+                console.error('Profile update error:', err);
+            }
+        });
+        
+        // Cancel button
+        document.getElementById('pf-cancel').addEventListener('click', () => {
+            const messageEl = document.getElementById('profile-message');
+            messageEl.textContent = '';
+            messageEl.className = '';
+        });
+    </script>
+</body>
+</html>

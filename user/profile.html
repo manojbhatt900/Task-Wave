@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>User Profile</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+    <style>
+        .profile-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .profile-card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .profile-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: #6366f1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            color: white;
+            margin-right: 20px;
+        }
+        .profile-info h2 {
+            margin: 0 0 10px 0;
+            color: #1f2937;
+        }
+        .profile-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .status-approved { background: #dcfce7; color: #166534; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-rejected { background: #fee2e2; color: #991b1b; }
+        .profile-section {
+            margin-bottom: 30px;
+        }
+        .profile-section h3 {
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            color: #374151;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .info-label {
+            font-weight: 500;
+            color: #6b7280;
+        }
+        .info-value {
+            color: #1f2937;
+            text-align: right;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #374151;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        .btn {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        .btn:hover {
+            background: #4f46e5;
+        }
+        .btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        .alert {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .alert-success { background: #dcfce7; color: #166534; }
+        .alert-error { background: #fee2e2; color: #dc2626; }
+        
+        /* Payment section specific styles */
+        .payment-section {
+            background: #f0f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        .payment-history {
+            margin-top: 20px;
+        }
+        .payment-item {
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <div class="profile-card">
+            <div class="profile-header">
+                <div class="profile-avatar" id="profile-avatar">👤</div>
+                <div class="profile-info">
+                    <h2 id="user-name">User Name</h2>
+                    <p id="user-email">user@example.com</p>
+                    <span id="user-status" class="profile-status status-approved">Active</span>
+                </div>
+            </div>
+            
+            <div id="profile-message"></div>
+            
+            <form id="profile-form">
+                <div class="profile-section">
+                    <h3>Personal Information</h3>
+                    <div class="form-group">
+                        <label for="pf-name">Full Name</label>
+                        <input type="text" id="pf-name" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-phone">Phone Number</label>
+                        <input type="tel" id="pf-phone" />
+                    </div>
+                    <div class="form-group">
+                        <label for="pf-address">Address</label>
+                        <textarea id="pf-address" rows="2" required></textarea>
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h3>Preferences</h3>
+                    <div class="form-group">
+                        <label for="pf-language">Preferred Language</label>
+                        <select id="pf-language">
+                            <option value="en">English</option>
+                            <option value="hi">Hindi</option>
+                            <option value="bn">Bengali</option>
+                            <option value="te">Telugu</option>
+                            <option value="ta">Tamil</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="profile-section">
+                    <h3>Location</h3>
+                    <div class="form-group">
+                        <label>Current Location</label>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="text" id="pf-location" readonly placeholder="Click 'Get Location' to fetch" />
+                            <button type="button" id="pf-fetch-location" class="btn" style="padding: 10px 15px; font-size: 14px;">📍</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <button type="submit" id="pf-save" class="btn">Save Profile</button>
+                <button type="button" id="pf-cancel" class="btn" style="background: #6b7280; margin-left: 10px;">Cancel</button>
+            </form>
+            
+            <!-- Payment Section -->
+            <div class="profile-section payment-section">
+                <h3>Wallet & Payments</h3>
+                
+                <div class="form-group">
+                    <label>Current Balance</label>
+                    <div id="current-balance" style="font-size: 24px; font-weight: bold; color: #1f2937;">₹0.00</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="payment-amount">Add Money</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="number" id="payment-amount" placeholder="Enter amount" min="1" step="10" style="flex: 1;" />
+                        <button id="add-money-btn" class="btn" style="background: #10b981;">Add Money</button>
+                    </div>
+                </div>
+                
+                <div class="payment-history">
+                    <h4>Recent Transactions</h4>
+                    <div id="transaction-list">
+                        <p>No transactions yet.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/assets/js/user/profile.js"></script>
+</body>
+</html>

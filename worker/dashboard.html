@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Worker Dashboard - TaskWave</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/worker/dashboard.css" />
+  </head>
+  <body>
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo">TW</div>
+        <h1 id="greeting">Hello, Worker</h1>
+      </div>
+      <nav class="topbar-right">
+        <button id="sos-btn" class="sos-btn">🚨 SOS</button>
+        <button id="chat-support-btn" class="support-btn">💬 Support</button>
+        <button id="notifications-btn" class="notification-btn" style="position: relative;">
+          🔔
+          <span id="notification-badge" style="position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 12px; display: none; text-align: center; line-height: 18px;">0</span>
+        </button>
+        <button id="logout-btn" class="logout-btn">Logout</button>
+      </nav>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="home">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-text">Home</span>
+      </button>
+      <button class="tab-btn" data-tab="jobs">
+        <span class="tab-icon">💼</span>
+        <span class="tab-text">Jobs</span>
+      </button>
+      <button class="tab-btn" data-tab="earnings">
+        <span class="tab-icon">💰</span>
+        <span class="tab-text">Earnings</span>
+      </button>
+      <button class="tab-btn" data-tab="profile">
+        <span class="tab-icon">👤</span>
+        <span class="tab-text">Profile</span>
+      </button>
+    </nav>
+
+    <main class="container">
+      <!-- ============================================ -->
+      <!-- HOME TAB -->
+      <!-- ============================================ -->
+      <div id="tab-home" class="tab-content active">
+        <!-- Profile Summary Card -->
+        <section class="profile-card">
+          <div class="profile-left">
+            <div class="profile-avatar" id="profile-avatar">
+              <span>👤</span>
+            </div>
+            <div class="profile-details">
+              <h2 id="worker-name">Worker Name</h2>
+              <p id="worker-email-display">email@example.com</p>
+              <div class="badge-row">
+                <span id="worker-status-badge" class="status-badge pending">⏳ Pending</span>
+                <span id="worker-rating-badge" class="rating-badge">⭐ No ratings</span>
+              </div>
+            </div>
+          </div>
+          <button id="edit-profile-btn" class="edit-btn">✏️ Edit Profile</button>
+        </section>
+
+        <!-- Approval Alert -->
+        <div id="approval-alert" class="alert warning" style="display:none;">
+          <span class="alert-icon">⏳</span>
+          <div class="alert-text">
+            <strong>Profile Under Review</strong>
+            <p>Your profile is being reviewed. You can accept jobs once approved.</p>
+          </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <section class="stats-section">
+          <div class="stat-box green">
+            <div class="stat-value">₹<span id="today-earnings">0</span></div>
+            <div class="stat-label">Today's Earnings</div>
+          </div>
+          <div class="stat-box blue">
+            <div class="stat-value"><span id="today-jobs">0</span></div>
+            <div class="stat-label">Jobs Completed</div>
+          </div>
+          <div class="stat-box orange">
+            <div class="stat-value"><span id="assigned-jobs-count">0</span></div>
+            <div class="stat-label">Assigned Jobs</div>
+          </div>
+          <div class="stat-box purple">
+            <div class="stat-value"><span id="avg-rating">-</span></div>
+            <div class="stat-label">Avg Rating</div>
+          </div>
+        </section>
+
+        <!-- Quick Assigned Jobs -->
+        <section class="card">
+          <div class="card-header">
+            <h3>📋 My Assigned Jobs</h3>
+            <button class="link-btn" data-goto="jobs">View All →</button>
+          </div>
+          <div id="home-assigned-jobs" class="job-list">
+            <div class="empty-msg">No assigned jobs. Go to Jobs tab to find work.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- JOBS TAB -->
+      <!-- ============================================ -->
+      <div id="tab-jobs" class="tab-content">
+        <!-- Assigned Jobs -->
+        <section class="card">
+          <div class="card-header">
+            <h3>📋 My Assigned Jobs</h3>
+            <span id="assigned-count-badge" class="count-pill">0</span>
+          </div>
+          <div id="assigned-jobs-list" class="job-list">
+            <div class="empty-msg">No assigned jobs. Accept jobs from nearby section below.</div>
+          </div>
+        </section>
+
+        <!-- Nearby Jobs -->
+        <section class="card" id="jobs-section">
+          <div class="card-header">
+            <h3>🗺️ Nearby Jobs</h3>
+            <span class="info-pill">Within 5km</span>
+          </div>
+          <div id="profile-prompt" class="alert info" style="display:none">
+            <span class="alert-icon">ℹ️</span>
+            <div class="alert-text">
+              <span id="profile-prompt-text"></span>
+              <button id="complete-profile-btn" class="btn-sm">Complete Profile</button>
+            </div>
+          </div>
+          <div id="nearby-list" class="job-list">
+            <div class="empty-msg">Loading jobs...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- EARNINGS TAB -->
+      <!-- ============================================ -->
+      <div id="tab-earnings" class="tab-content">
+        <!-- Weekly Summary -->
+        <section class="card">
+          <h3 class="card-title">💰 Weekly Summary</h3>
+          <div class="earnings-row">
+            <div class="earn-box this-week">
+              <div class="earn-label">This Week</div>
+              <div class="earn-value">₹<span id="this-week-amount">0</span></div>
+              <div class="earn-sub"><span id="this-week-jobs">0</span> jobs</div>
+            </div>
+            <div class="earn-box last-week">
+              <div class="earn-label">Last Week</div>
+              <div class="earn-value">₹<span id="last-week-amount">0</span></div>
+              <div class="earn-sub"><span id="last-week-jobs">0</span> jobs</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pending Payment -->
+        <section class="card pending-card">
+          <div class="pending-info">
+            <div class="pending-label">Total Pending Payment</div>
+            <div class="pending-value">₹<span id="total-pending">0</span></div>
+            <div class="pending-note">💳 Paid every Monday to your bank account</div>
+          </div>
+        </section>
+
+        <!-- Payment History -->
+        <section class="card">
+          <h3 class="card-title">📋 Payment History</h3>
+          <div id="payment-history" class="history-list">
+            <div class="empty-msg">No payment history yet. Complete jobs to earn.</div>
+          </div>
+        </section>
+
+        <!-- Today Breakdown -->
+        <section class="card today-card">
+          <h3 class="card-title">📊 Today's Breakdown</h3>
+          <div class="today-stats">
+            <div class="today-amount">₹<span id="earnings-amount">0</span></div>
+            <div class="today-jobs"><span id="jobs-completed">0</span> jobs completed today</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- PROFILE TAB -->
+      <!-- ============================================ -->
+      <div id="tab-profile" class="tab-content">
+        <!-- Status Overview -->
+        <section class="card status-card">
+          <h3 class="card-title">📋 Account Status</h3>
+          <div class="status-grid">
+            <div class="status-item">
+              <span class="status-label">Account</span>
+              <span id="profile-status" class="status-val pending">Pending</span>
+            </div>
+            <div class="status-item">
+              <span class="status-label">Aadhar</span>
+              <span id="aadhar-verified-status" class="status-val">Not Verified</span>
+            </div>
+            <div class="status-item">
+              <span class="status-label">Profile</span>
+              <span id="profile-completed-status" class="status-val">Incomplete</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Profile Form -->
+        <section class="card" id="profile-area">
+          <h3 class="card-title">📝 Edit Profile</h3>
+          <div id="profile-message" class="form-message" style="display:none;"></div>
+          
+          <form id="profile-form" class="profile-form">
+            <!-- Personal Info -->
+            <fieldset class="form-group">
+              <legend>👤 Personal Information</legend>
+              
+              <div class="field">
+                <label for="pf-name">Full Name <span class="req">*</span></label>
+                <input id="pf-name" type="text" placeholder="Your full name" required/>
+              </div>
+              
+              <div class="field">
+                <label for="pf-bio">Bio</label>
+                <textarea id="pf-bio" rows="2" placeholder="Short bio about yourself"></textarea>
+              </div>
+              
+              <div class="field">
+                <label for="pf-phone">Phone Number <span class="req">*</span></label>
+                <input id="pf-phone" type="tel" placeholder="10-digit mobile" required/>
+              </div>
+              
+              <div class="field">
+                <label for="pf-address">Address <span class="req">*</span></label>
+                <textarea id="pf-address" rows="2" placeholder="Complete address" required></textarea>
+              </div>
+              
+
+            </fieldset>
+
+            <!-- Skills -->
+            <fieldset class="form-group">
+              <legend>🛠️ Skills</legend>
+              
+              <div class="field">
+                <label for="pf-skillType">Skill Type <span class="req">*</span></label>
+                <select id="pf-skillType" required>
+                  <option value="non-skilled">Non-skilled</option>
+                  <option value="skilled">Skilled</option>
+                </select>
+              </div>
+              
+              <div class="field">
+                <label for="pf-skills">Skills <span class="req">*</span></label>
+                <input id="pf-skills" type="text" placeholder="plumbing, electrician, etc." required/>
+              </div>
+              
+              <div id="certificate-block" class="field" style="display:none">
+                <label for="pf-certificate">Skill Certificate</label>
+                <input id="pf-certificate" type="file" accept="image/*,.pdf"/>
+              </div>
+              
+              <div id="skill-doc-block" class="field" style="display:none">
+                <label for="pf-skill-doc">Skill Document</label>
+                <input id="pf-skill-doc" type="file" accept="image/*,.pdf"/>
+                <small style="font-size: 11px; color: var(--gray-500); display: block; margin-top: 4px;">
+                  Upload any additional skill documents/certificates
+                </small>
+              </div>
+            </fieldset>
+
+            <!-- Identity -->
+            <fieldset class="form-group">
+              <legend>🪪 Offline Aadhaar Verification</legend>
+              
+              <!-- Instructions -->
+              <div class="aadhaar-instructions">
+                <h4 style="font-size: 13px; margin-bottom: 8px; color: var(--gray-700);">📋 कैसे करें:</h4>
+                <ol style="font-size: 12px; color: var(--gray-600); padding-left: 20px; line-height: 1.8;">
+                  <li>UIDAI वेबसाइट खोलें: <a href="https://myaadhaar.uidai.gov.in" target="_blank" style="color: var(--primary);">myaadhaar.uidai.gov.in</a></li>
+                  <li>"Download Aadhaar" → "Offline Aadhaar" पर जाएँ</li>
+                  <li>Aadhaar Number और OTP डालें</li>
+                  <li>4-अंकों का Share Code बनाएं (याद रखें!)</li>
+                  <li>ZIP / XML फाइल डाउनलोड करें</li>
+                  <li>नीचे वही फाइल upload करें</li>
+                  <li>वही 4-digit Share Code डालें</li>
+                </ol>
+              </div>
+              
+              <div class="field">
+                <label for="pf-offline-aadhaar">Offline Aadhaar File (ZIP/XML) <span class="req">*</span></label>
+                <input id="pf-offline-aadhaar" type="file" accept=".zip,.xml" required/>
+                <small style="font-size: 11px; color: var(--gray-500); display: block; margin-top: 4px;">
+                  UIDAI से डाउनलोड की गई ZIP या XML फाइल
+                </small>
+              </div>
+              
+              <div class="field">
+                <label for="pf-share-code">Share Code (4 अंक) <span class="req">*</span></label>
+                <input id="pf-share-code" type="text" placeholder="1234" maxlength="4" pattern="[0-9]{4}" required/>
+                <small style="font-size: 11px; color: var(--gray-500); display: block; margin-top: 4px;">
+                  वही 4-digit code जो आपने UIDAI पर बनाया था
+                </small>
+              </div>
+              
+              <div id="aadhaar-verification-status" class="field-status" style="display:none;"></div>
+              
+              <div class="field">
+                <label for="pf-photo">Profile Photo</label>
+                <input id="pf-photo" type="file" accept="image/*"/>
+              </div>
+            </fieldset>
+
+            <!-- Bank -->
+            <fieldset class="form-group">
+              <legend>💳 Bank Details (For Payments)</legend>
+              
+              <div class="field">
+                <label for="pf-bank-name">Account Holder <span class="req">*</span></label>
+                <input id="pf-bank-name" type="text" placeholder="Name as per bank" required/>
+              </div>
+              
+              <div class="field">
+                <label for="pf-bank-account">Account Number <span class="req">*</span></label>
+                <input id="pf-bank-account" type="text" placeholder="Account number" required/>
+              </div>
+              
+              <div class="field">
+                <label for="pf-bank-ifsc">IFSC Code <span class="req">*</span></label>
+                <input id="pf-bank-ifsc" type="text" placeholder="SBIN0001234" maxlength="11" required/>
+              </div>
+                        
+              <div class="field-row">
+                <div class="field">
+                  <label for="pf-bank-bankname">Bank Name</label>
+                  <input id="pf-bank-bankname" type="text" placeholder="Bank name"/>
+                </div>
+                <div class="field">
+                  <label for="pf-bank-branch">Branch</label>
+                  <input id="pf-bank-branch" type="text" placeholder="Branch"/>
+                </div>
+              </div>
+                        
+              <div class="field">
+                <label for="pf-bank-proof">Bank Proof (Passbook/Cheque)</label>
+                <input id="pf-bank-proof" type="file" accept="image/*,.pdf"/>
+                <small style="font-size: 11px; color: var(--gray-500); display: block; margin-top: 4px;">
+                  Upload passbook or cancelled cheque image
+                </small>
+              </div>
+            </fieldset>
+                        
+                        
+            <button type="button" id="pf-save" class="btn-primary btn-full">💾 Save Profile</button>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <!-- Chat Modal -->
+    <div id="chat-modal" class="modal" style="display:none;">
+      <div class="modal-box">
+        <div class="modal-head">
+          <h3>💬 Support Chat</h3>
+          <button id="close-chat-modal" class="close-btn">✕</button>
+        </div>
+        <div id="chat-messages" class="chat-body">
+          <div class="empty-msg">Loading...</div>
+        </div>
+        <div class="chat-foot">
+          <input type="text" id="chat-input" placeholder="Type message..." />
+          <button id="send-chat-btn" class="btn-primary">Send</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Notifications Modal -->
+    <div id="notifications-modal" class="modal" style="display:none;">
+      <div class="modal-box">
+        <div class="modal-head">
+          <h3>🔔 Notifications</h3>
+          <button id="close-notifications-modal" class="close-btn">✕</button>
+        </div>
+        <div id="notifications-list" class="notification-body">
+          <div class="empty-msg">Loading notifications...</div>
+        </div>
+        <div class="notification-foot">
+          <button id="mark-all-read-btn" class="btn-secondary">Mark All as Read</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/assets/js/worker/dashboard.js"></script>
+  </body>
+</html>

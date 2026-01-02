@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Admin Dashboard</title>
+		<style>
+			body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+			header { background: #2c3e50; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+			.overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+			.card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+			.card h3 { margin: 0 0 10px 0; color: #555; font-size: 14px; }
+			.card .value { font-size: 24px; font-weight: bold; color: #2c3e50; }
+			section { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+			section h2 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+			table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+			table th, table td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+			table th { background: #ecf0f1; font-weight: bold; }
+			button { padding: 6px 12px; margin: 2px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+			button.approve { background: #27ae60; color: white; }
+			button.reject { background: #e74c3c; color: white; }
+			button.resolve { background: #3498db; color: white; }
+			button.complete { background: #27ae60; color: white; }
+			button.cancel { background: #e74c3c; color: white; }
+			.sos-alert { background: #ffebee; border-left: 4px solid #e74c3c; padding: 15px; margin: 10px 0; border-radius: 4px; }
+			.chat-container { max-height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 15px; margin: 10px 0; background: #fafafa; }
+			.chat-message { margin: 10px 0; padding: 10px; background: white; border-radius: 4px; }
+			.chat-message.admin { background: #e3f2fd; }
+			.chat-input { width: 100%; padding: 10px; margin-top: 10px; border: 1px solid #ddd; border-radius: 4px; }
+			.status-open { color: #e74c3c; font-weight: bold; }
+			.status-resolved { color: #27ae60; font-weight: bold; }
+			.status-completed { color: #27ae60; }
+			.status-cancelled { color: #e74c3c; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>Admin Dashboard</h1>
+		</header>
+
+		<main>
+			<!-- Overview Cards -->
+			<div class="overview-cards">
+				<div class="card">
+					<h3>Total Jobs Completed</h3>
+					<div class="value" id="total-jobs">0</div>
+				</div>
+				<div class="card">
+					<h3>Total Admin Earnings</h3>
+					<div class="value" id="total-earnings">₹0</div>
+				</div>
+				<div class="card">
+					<h3>Average per Job</h3>
+					<div class="value" id="avg-earning">₹0</div>
+				</div>
+				<div class="card">
+					<h3>Active Workers</h3>
+					<div class="value" id="active-workers">0</div>
+				</div>
+				<div class="card">
+					<h3>Pending Workers</h3>
+					<div class="value" id="pending-workers-count">0</div>
+				</div>
+				<div class="card">
+					<h3>Open SOS Alerts</h3>
+					<div class="value status-open" id="open-sos-count">0</div>
+				</div>
+			</div>
+
+		<!-- Aadhaar Verification Requests Section -->
+		<section>
+			<h2>🪪 Aadhaar Verification Requests</h2>
+			<div id="aadhaar-verification-list">
+				<table id="verification-table">
+					<thead>
+						<tr>
+							<th>Worker Name</th>
+							<th>Email</th>
+							<th>File Name</th>
+							<th>Upload Date</th>
+							<th>Status</th>
+							<th>Actions</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+		</section>
+
+		<!-- SOS Alerts Section -->
+		<section>
+			<h2>🚨 SOS Emergency Alerts</h2>
+			<div id="sos-alerts-list">Loading...</div>
+		</section>
+
+			<!-- Job Management Section -->
+			<section>
+				<h2>Job Management</h2>
+				<div id="jobs-management">
+					<table id="jobs-table">
+						<thead>
+							<tr>
+								<th>Title</th>
+								<th>User ID</th>
+								<th>Worker ID</th>
+								<th>Price</th>
+								<th>Commission</th>
+								<th>Status</th>
+								<th>Completed</th>
+								<th>Actions</th>
+							</tr>
+						</thead>
+						<tbody></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- Worker Management Section -->
+			<section>
+				<h2>Worker Management</h2>
+				<div id="workers-management">
+					<table id="workers-table">
+						<thead>
+							<tr>
+								<th>Email</th>
+								<th>Status</th>
+								<th>Rating</th>
+								<th>Created</th>
+								<th>Aadhar</th>
+								<th>Actions</th>
+							</tr>
+						</thead>
+						<tbody></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- Review Moderation Section -->
+			<section>
+				<h2>Review Moderation</h2>
+				<div id="reviews-management">
+					<table id="reviews-table">
+						<thead>
+							<tr>
+								<th>Job Title</th>
+								<th>Rating</th>
+								<th>Review</th>
+								<th>User ID</th>
+								<th>Worker ID</th>
+								<th>Actions</th>
+							</tr>
+						</thead>
+						<tbody></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- Chat Support Section -->
+			<section>
+				<h2>💬 Support Chats</h2>
+				<div id="chats-list">Loading...</div>
+			</section>
+		</main>
+
+		<script type="module" src="/assets/js/admin/dashboard.js"></script>
+	</body>
+</html>
